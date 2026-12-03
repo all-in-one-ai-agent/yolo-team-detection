@@ -1,0 +1,11 @@
+# 팀원 얼굴 사진과 그 사진으로 학습한 가중치는 올리지 않는다.
+dataset/
+synthetic/
+runs/
+*.pt
+*.jpg
+*.png
+
+.venv/
+__pycache__/
+.DS_Store

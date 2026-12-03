@@ -1,0 +1,33 @@
+{
+  "weights": "team.pt",
+  "default": {
+    "original_위치": 19,
+    "small_위치": 21,
+    "composite_위치": 61,
+    "original_이름": 18,
+    "small_이름": 19,
+    "composite_이름": 47,
+    "빈배경_깨끗": 22,
+    "머리밖_오탐": 0,
+    "단체_위치": 5,
+    "단체_이름": 4,
+    "단체_미등록": [
+      "assigned-known"
+    ]
+  },
+  "one-per-name": {
+    "original_위치": 19,
+    "small_위치": 21,
+    "composite_위치": 61,
+    "original_이름": 18,
+    "small_이름": 19,
+    "composite_이름": 36,
+    "빈배경_깨끗": 22,
+    "머리밖_오탐": 0,
+    "단체_위치": 5,
+    "단체_이름": 4,
+    "단체_미등록": [
+      "rejected"
+    ]
+  }
+}
