@@ -7,7 +7,7 @@ COCO로 사전학습된 YOLO26n에 팀원 4명의 머리 사진을 추가로 학
 | 파일 | 내용 |
 |---|---|
 | `train.py` | 메인 1: 사전학습 가중치 `yolo26n.pt`에서 시작해 40 epoch 추가 학습, 최고 가중치를 `team.pt`로 저장 |
-| `predict.py` | 메인 2: 머리 찾기, 겹친 이름만 잘라서 다시 보기, 같은 이름은 한 명에게만 남기기 |
+| `predict.py` | 메인 2: 머리 찾기, 겹친 이름만 잘라서 다시 보기, 같은 이름은 한 명에게만 남기기, 결과 사진 저장(`--save`) |
 | `make_data.py` | 학습 전 준비: 개인 사진에서 머리를 오려 가짜 단체사진 40장과 빈 배경 24장을 만듦 |
 | `requirements.txt` | 실행에 쓴 패키지 버전 |
 | [results/score.json](results/score.json) | 아래 결과 표의 원본 수치 |
@@ -43,9 +43,10 @@ dataset/
 python make_data.py                      # synthetic/ 생성 (이미 있으면 멈춤)
 YOLO_DEVICE=mps python train.py          # Mac GPU 약 6분. NVIDIA는 YOLO_DEVICE=0, 비우면 자동
 python predict.py group.jpg --one-per-name
+python predict.py group.jpg --one-per-name --save result.jpg   # 박스와 이름을 그린 사진도 저장
 ```
 
-`predict.py`는 머리마다 `xyxy`(박스 좌표), `score`(YOLO 점수), `class_id`(0~3 팀원 번호, `null`이면 이름 보류)를 JSON으로 출력합니다. 같은 이름이 겹쳐 다시 본 머리에는 `crop_class_id`도 남습니다.
+`predict.py`는 머리마다 `xyxy`(박스 좌표), `score`(YOLO 점수), `class_id`(0~3 팀원 번호, `null`이면 이름 보류)를 JSON으로 출력합니다. 같은 이름이 겹쳐 다시 본 머리에는 `crop_class_id`도 남습니다. `--save`를 주면 이름이 붙은 머리는 초록 박스, 이름을 보류한 머리는 회색 박스와 `?`로 그린 사진을 저장합니다. 예측은 기본으로 CPU에서 하며 `YOLO_DEVICE`를 지정하면 학습과 같은 장치를 씁니다.
 
 ## 실행 결과
 
