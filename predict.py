@@ -2,11 +2,14 @@
 
 사용법:
   python predict.py 사진.jpg --one-per-name
+  python predict.py 사진.jpg --one-per-name --save result.jpg   # 박스와 이름을 그린 사진도 저장
 
 출력: 머리마다 {"xyxy": [왼, 위, 오른, 아래], "score": YOLO 점수, "class_id": 0~3 팀원 번호 또는 None(이름 보류)}
 """
 import argparse
 import json
+import os
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -16,6 +19,7 @@ from ultralytics import YOLO
 # 팀원 4명의 머리를 학습한 가중치 (train.py가 만든다).
 WEIGHTS = Path(__file__).resolve().parent / "team.pt"
 CROP = 320  # 이름을 다시 볼 때 잘라낸 머리를 맞출 크기(px)
+DEVICE = os.getenv("YOLO_DEVICE", "cpu")  # train.py와 같은 환경변수. 예: mps, 0. 비우면 CPU
 
 
 def iou(a, b):
@@ -35,7 +39,7 @@ def predict_boxes(model, image, size, conf):
     size: 사진을 이 크기로 맞춰 넣는다. 클수록 작은 머리를 잘 보지만 느리다.
     conf: 이 점수보다 낮은 박스는 버린다.
     """
-    result = model.predict(image, imgsz=size, conf=conf, device="cpu", verbose=False)[0]
+    result = model.predict(image, imgsz=size, conf=conf, device=DEVICE, verbose=False)[0]
     return sorted(result.boxes.data.tolist(), key=lambda row: -row[4])
 
 
@@ -101,12 +105,36 @@ def keep_one_per_name(model, image, heads):
     return heads
 
 
+def draw_heads(image, heads, names):
+    """4. 결과 그리기. 머리 박스와 이름을 사진에 그려서 돌려준다(원본은 그대로 둔다).
+
+    이름이 있는 머리는 초록, 이름을 보류한 머리(None)는 회색 박스와 "?"로 표시한다.
+    """
+    canvas = image.copy()
+    thick = max(2, round(max(canvas.shape[:2]) / 400))        # 큰 사진일수록 선을 굵게
+    for head in heads:
+        x1, y1, x2, y2 = (int(v) for v in head["xyxy"])
+        known = head["class_id"] is not None
+        color = (80, 200, 80) if known else (160, 160, 160)     # BGR
+        label = f'{names[head["class_id"]] if known else "?"} {head["score"]:.2f}'
+        cv2.rectangle(canvas, (x1, y1), (x2, y2), color, thick)
+        scale = thick / 3
+        (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+        ty = y1 - 4 if y1 - th - base - 4 >= 0 else y2 + th + 4  # 위에 자리가 없으면 박스 아래에
+        cv2.rectangle(canvas, (x1, ty - th - base), (x1 + tw, ty + base), color, -1)
+        cv2.putText(canvas, label, (x1, ty), cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), thick)
+    return canvas
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("photo", help="예측할 사진 경로")
     parser.add_argument("--one-per-name", action="store_true", help="같은 이름은 한 명에게만 남긴다")
     parser.add_argument("--weights", default=WEIGHTS, help="쓸 가중치 (기본: team.pt)")
+    parser.add_argument("--save", metavar="경로", help="박스와 이름을 그린 사진을 이 경로에 저장")
     args = parser.parse_args()
+    if not Path(args.weights).exists():
+        parser.error(f"가중치 파일이 없음: {args.weights} (먼저 make_data.py, train.py를 실행)")
     image = cv2.imread(args.photo)
     if image is None:
         parser.error(f"사진을 읽을 수 없음: {args.photo}")
@@ -116,3 +144,7 @@ if __name__ == "__main__":
     if args.one_per_name:
         heads = keep_one_per_name(model, image, heads)
     print(json.dumps(heads, indent=2))
+    if args.save:
+        if not cv2.imwrite(args.save, draw_heads(image, heads, model.names)):
+            parser.error(f"사진을 저장할 수 없음: {args.save}")
+        print("저장:", args.save, file=sys.stderr)   # stdout은 JSON만 남긴다
